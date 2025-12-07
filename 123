@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>達文西手術系統：研發設計與分析平台 (v2.0)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Three.js for 3D Visualization -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap');
+        
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #f8fafc;
+            color: #334155;
+        }
+
+        /* Custom Range Slider Styling */
+        input[type=range] {
+            -webkit-appearance: none; 
+            background: transparent; 
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #0d9488;
+            cursor: pointer;
+            margin-top: -6px; 
+            box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #cbd5e1;
+            border-radius: 2px;
+        }
+
+        .chart-container {
+            position: relative;
+            margin: auto;
+            width: 100%;
+        }
+
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        /* View Toggle Switch */
+        .view-toggle-btn.active {
+            background-color: #0d9488;
+            color: white;
+            border-color: #0d9488;
+        }
+    </style>
+    <!-- Chosen Palette: Teal & Slate (Medical/Clean/Precision) -->
+    <!-- Application Structure Plan: 
+         1. Header: Project Context.
+         2. Kinematic Design Studio: UPDATED with 2D/3D toggle using Three.js.
+         3. Performance Analytics: Charts.
+         4. System Architecture: Info Cards.
+         5. Research Roadmap. -->
+    <!-- Visualization & Content Choices:
+         1. Arm Simulator: Hybrid. 
+            - 2D Mode: Canvas API (Classic schematic).
+            - 3D Mode: Three.js (Realistic spatial visualization).
+         2. Interaction: View toggle triggers context switch. Sliders update both models dynamically.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+</head>
+<body class="bg-slate-50">
+
+    <!-- Navigation / Header -->
+    <nav class="bg-white border-b border-slate-200 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center">
+                    <span class="text-2xl font-bold text-teal-700">DaVinci<span class="font-light text-slate-600">Architect</span></span>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <div class="text-sm text-slate-500 text-right hidden sm:block">
+                        <p>專案代號: DV-X1</p>
+                        <p>狀態: <span class="text-teal-600 font-semibold">原型模擬中</span></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-12">
+
+        <!-- Introduction Section -->
+        <section>
+            <div class="bg-teal-900 rounded-2xl p-8 text-white shadow-xl relative overflow-hidden">
+                <div class="relative z-10 max-w-3xl">
+                    <h1 class="text-3xl md:text-4xl font-bold mb-4">微創手術機器人系統設計書 v2.0</h1>
+                    <p class="text-teal-100 text-lg leading-relaxed mb-6">
+                        本平台已升級 <b>3D 視覺化引擎</b>。您現在可以在 2D 平面圖與 3D 實體模型之間切換，
+                        全方位評估機械手臂在不同視角下的運動學特性與連桿比例。
+                    </p>
+                    <div class="flex gap-4">
+                        <a href="#simulator" class="bg-white text-teal-900 px-6 py-2 rounded-lg font-semibold hover:bg-teal-50 transition shadow-md">
+                            進入 3D 模擬
+                        </a>
+                        <a href="#analytics" class="bg-teal-800 text-white border border-teal-700 px-6 py-2 rounded-lg font-semibold hover:bg-teal-700 transition">
+                            查看分析數據
+                        </a>
+                    </div>
+                </div>
+                <!-- Abstract decorative circle -->
+                <div class="absolute -right-20 -top-20 w-96 h-96 bg-teal-800 rounded-full opacity-50 blur-3xl"></div>
+            </div>
+        </section>
+
+        <!-- SECTION 1: KINEMATIC SIMULATOR (Hybrid 2D/3D) -->
+        <section id="simulator" class="scroll-mt-24">
+            <div class="flex justify-between items-end mb-6 border-b border-slate-200 pb-4">
+                <div class="border-l-4 border-teal-600 pl-4">
+                    <h2 class="text-2xl font-bold text-slate-800">1. 運動學設計實驗室 (Kinematic Studio)</h2>
+                    <p class="text-slate-600 mt-1 text-sm">
+                        即時調整幾何參數，驗證手術工作空間 (Workspace)。
+                    </p>
+                </div>
+                <!-- View Toggle Controls -->
+                <div class="flex bg-slate-200 p-1 rounded-lg">
+                    <button id="btn-2d" class="view-toggle-btn active px-4 py-1.5 rounded-md text-sm font-medium text-slate-600 transition-all flex items-center gap-2">
+                        <span>📐 2D 平面</span>
+                    </button>
+                    <button id="btn-3d" class="view-toggle-btn px-4 py-1.5 rounded-md text-sm font-medium text-slate-600 transition-all flex items-center gap-2">
+                        <span>🧊 3D 透視</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <!-- Controls Panel -->
+                <div class="lg:col-span-1 glass-panel p-6 rounded-xl h-fit">
+                    <h3 class="text-lg font-semibold text-slate-800 mb-4 border-b pb-2">參數配置控制台</h3>
+                    
+                    <!-- Arm Proportions -->
+                    <div class="mb-6 space-y-4">
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-xs font-bold text-teal-700 uppercase tracking-wider">連桿 1 長度 (上臂)</label>
+                            <span id="val-l1" class="text-xs bg-slate-200 px-2 py-1 rounded">120 mm</span>
+                        </div>
+                        <input type="range" id="input-l1" min="50" max="180" value="120" class="w-full">
+                        
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-xs font-bold text-teal-700 uppercase tracking-wider">連桿 2 長度 (前臂)</label>
+                            <span id="val-l2" class="text-xs bg-slate-200 px-2 py-1 rounded">100 mm</span>
+                        </div>
+                        <input type="range" id="input-l2" min="50" max="180" value="100" class="w-full">
+                    </div>
+
+                    <!-- Joint Angles -->
+                    <div class="mb-6 space-y-4">
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-xs font-bold text-slate-500 uppercase tracking-wider">關節 1 角度 (肩部)</label>
+                            <span id="val-t1" class="text-xs bg-slate-200 px-2 py-1 rounded">45°</span>
+                        </div>
+                        <input type="range" id="input-t1" min="0" max="180" value="45" class="w-full">
+
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-xs font-bold text-slate-500 uppercase tracking-wider">關節 2 角度 (肘部)</label>
+                            <span id="val-t2" class="text-xs bg-slate-200 px-2 py-1 rounded">-45°</span>
+                        </div>
+                        <input type="range" id="input-t2" min="-160" max="160" value="-45" class="w-full">
+                    </div>
+
+                    <!-- Readout -->
+                    <div class="bg-slate-100 p-4 rounded-lg">
+                        <h4 class="text-sm font-semibold text-slate-700 mb-2">末端效應器 (End Effector) 座標</h4>
+                        <div class="grid grid-cols-2 gap-2 text-sm">
+                            <div>X: <span id="pos-x" class="font-mono text-teal-700">0.00</span></div>
+                            <div>Y: <span id="pos-y" class="font-mono text-teal-700">0.00</span></div>
+                            <div class="col-span-2 text-xs text-slate-400 mt-1">
+                                <span id="view-hint">目前為 2D 投影座標 (基於基座原點)</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Visualization Area -->
+                <div class="lg:col-span-2 glass-panel p-1 rounded-xl flex flex-col relative bg-white min-h-[500px]">
+                    <!-- Overlay Hints -->
+                    <div class="absolute top-4 left-4 z-10 pointer-events-none">
+                        <span id="mode-badge" class="text-xs font-bold text-slate-500 border border-slate-300 bg-white/80 px-2 py-1 rounded shadow-sm">
+                            2D 模式
+                        </span>
+                    </div>
+                    
+                    <!-- 2D Canvas Container -->
+                    <div id="container-2d" class="w-full h-full absolute inset-0 rounded-lg overflow-hidden bg-slate-50">
+                        <canvas id="canvas2d" class="w-full h-full"></canvas>
+                    </div>
+
+                    <!-- 3D Canvas Container -->
+                    <div id="container-3d" class="w-full h-full absolute inset-0 rounded-lg overflow-hidden bg-slate-900 hidden">
+                        <!-- Three.js will inject canvas here -->
+                    </div>
+
+                    <div class="absolute bottom-0 left-0 w-full p-2 text-center text-xs text-slate-400 bg-white/90 rounded-b-xl border-t z-20">
+                        <span id="instruction-text">網格單位: 10mm | 紅點: 關節 | 綠點: 末端手術鉗</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 2: ANALYTICS (Charts) -->
+        <section id="analytics" class="scroll-mt-24">
+            <div class="border-l-4 border-teal-600 pl-4 mb-6">
+                <h2 class="text-2xl font-bold text-slate-800">2. 性能與臨床效益分析</h2>
+                <p class="text-slate-600 mt-1">
+                    達文西系統能有效濾除高頻生理震顫，並顯著縮短術後恢復期。
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <!-- Precision Chart -->
+                <div class="glass-panel p-6 rounded-xl">
+                    <h3 class="text-lg font-semibold text-slate-800 mb-4">精確度分析：手部震顫濾除</h3>
+                    <div class="chart-container h-72">
+                        <canvas id="tremorChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Recovery Chart -->
+                <div class="glass-panel p-6 rounded-xl">
+                    <h3 class="text-lg font-semibold text-slate-800 mb-4">術後恢復天數比較</h3>
+                    <div class="chart-container h-72">
+                        <canvas id="recoveryChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 3: SYSTEM ARCHITECTURE (Knowledge) -->
+        <section id="architecture">
+            <div class="border-l-4 border-teal-600 pl-4 mb-6">
+                <h2 class="text-2xl font-bold text-slate-800">3. 系統核心架構</h2>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+                    <div class="w-12 h-12 bg-teal-100 rounded-lg flex items-center justify-center text-teal-600 mb-4">
+                        <span class="text-2xl">👨‍⚕️</span>
+                    </div>
+                    <h4 class="text-lg font-bold text-slate-800 mb-2">醫師控制台</h4>
+                    <p class="text-slate-600 text-sm">3D 沉浸式視野，動作比例縮放。</p>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+                    <div class="w-12 h-12 bg-teal-100 rounded-lg flex items-center justify-center text-teal-600 mb-4">
+                        <span class="text-2xl">🤖</span>
+                    </div>
+                    <h4 class="text-lg font-bold text-slate-800 mb-2">病患台車</h4>
+                    <p class="text-slate-600 text-sm">EndoWrist 專利技術，7 自由度靈活操作。</p>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+                    <div class="w-12 h-12 bg-teal-100 rounded-lg flex items-center justify-center text-teal-600 mb-4">
+                        <span class="text-2xl">👁️</span>
+                    </div>
+                    <h4 class="text-lg font-bold text-slate-800 mb-2">影像台車</h4>
+                    <p class="text-slate-600 text-sm">雙鏡頭合成真實 3D 影像。</p>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="bg-white border-t border-slate-200 mt-12 py-8">
+        <div class="max-w-7xl mx-auto px-4 text-center text-slate-400 text-sm">
+            <p>&copy; 2024 醫療機器人研發實驗室. 僅供內部研究使用.</p>
+        </div>
+    </footer>
+
+    <!-- JavaScript Logic -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            
+            // --- GLOBAL STATE ---
+            const state = {
+                l1: 120,
+                l2: 100,
+                theta1: 45,
+                theta2: -45,
+                viewMode: '2d' // '2d' or '3d'
+            };
+
+            // --- DOM ELEMENTS ---
+            const els = {
+                inputs: {
+                    l1: document.getElementById('input-l1'),
+                    l2: document.getElementById('input-l2'),
+                    t1: document.getElementById('input-t1'),
+                    t2: document.getElementById('input-t2')
+                },
+                displays: {
+                    l1: document.getElementById('val-l1'),
+                    l2: document.getElementById('val-l2'),
+                    t1: document.getElementById('val-t1'),
+                    t2: document.getElementById('val-t2'),
+                    posX: document.getElementById('pos-x'),
+                    posY: document.getElementById('pos-y'),
+                    hint: document.getElementById('view-hint'),
+                    badge: document.getElementById('mode-badge'),
+                    instruction: document.getElementById('instruction-text')
+                },
+                containers: {
+                    c2d: document.getElementById('container-2d'),
+                    c3d: document.getElementById('container-3d')
+                },
+                btns: {
+                    b2d: document.getElementById('btn-2d'),
+                    b3d: document.getElementById('btn-3d')
+                }
+            };
+
+            // --- STATE MANAGEMENT ---
+            function updateState() {
+                state.l1 = parseInt(els.inputs.l1.value);
+                state.l2 = parseInt(els.inputs.l2.value);
+                state.theta1 = parseInt(els.inputs.t1.value);
+                state.theta2 = parseInt(els.inputs.t2.value);
+
+                // Update UI Text
+                els.displays.l1.textContent = `${state.l1} mm`;
+                els.displays.l2.textContent = `${state.l2} mm`;
+                els.displays.t1.textContent = `${state.theta1}°`;
+                els.displays.t2.textContent = `${state.theta2}°`;
+
+                // Calculate Position (2D Kinematics for display)
+                const t1_rad = state.theta1 * (Math.PI / 180);
+                const t2_rad = state.theta2 * (Math.PI / 180);
+                const totalAngle = t1_rad + t2_rad;
+                const finalX = (state.l1 * Math.sin(t1_rad)) + (state.l2 * Math.sin(totalAngle));
+                const finalY = (state.l1 * Math.cos(t1_rad)) + (state.l2 * Math.cos(totalAngle));
+                els.displays.posX.textContent = finalX.toFixed(1);
+                els.displays.posY.textContent = finalY.toFixed(1);
+
+                // Trigger Renders
+                if (state.viewMode === '2d') {
+                    draw2D();
+                } else {
+                    update3DGeometry();
+                }
+            }
+
+            // Bind Inputs
+            Object.values(els.inputs).forEach(input => {
+                input.addEventListener('input', updateState);
+            });
+
+            // --- VIEW TOGGLE LOGIC ---
+            function switchMode(mode) {
+                state.viewMode = mode;
+                if (mode === '2d') {
+                    els.containers.c2d.classList.remove('hidden');
+                    els.containers.c3d.classList.add('hidden');
+                    els.btns.b2d.classList.add('active');
+                    els.btns.b3d.classList.remove('active');
+                    els.displays.badge.textContent = "2D 平面";
+                    els.displays.instruction.textContent = "網格單位: 10mm | 紅點: 關節 | 綠點: 末端手術鉗";
+                    els.displays.hint.textContent = "目前為 2D 投影座標 (基於基座原點)";
+                    resizeCanvas2D();
+                    draw2D();
+                } else {
+                    els.containers.c2d.classList.add('hidden');
+                    els.containers.c3d.classList.remove('hidden');
+                    els.btns.b2d.classList.remove('active');
+                    els.btns.b3d.classList.add('active');
+                    els.displays.badge.textContent = "3D 透視";
+                    els.displays.instruction.textContent = "操作說明：按住左鍵旋轉視角 | 滾輪縮放 | 按住右鍵平移";
+                    els.displays.hint.textContent = "3D 座標系：Y 軸向上，滑鼠可拖曳旋轉";
+                    
+                    if (!threeApp.initialized) {
+                        init3D();
+                    }
+                    onWindowResize3D();
+                    update3DGeometry();
+                }
+            }
+
+            els.btns.b2d.addEventListener('click', () => switchMode('2d'));
+            els.btns.b3d.addEventListener('click', () => switchMode('3d'));
+
+            // --- 2D CANVAS IMPLEMENTATION ---
+            const canvas2d = document.getElementById('canvas2d');
+            const ctx2d = canvas2d.getContext('2d');
+            let origin2d = { x: 0, y: 0 };
+
+            function resizeCanvas2D() {
+                const parent = canvas2d.parentElement;
+                canvas2d.width = parent.clientWidth;
+                canvas2d.height = parent.clientHeight;
+                origin2d.x = canvas2d.width / 2;
+                origin2d.y = canvas2d.height * 0.85;
+                if(state.viewMode === '2d') draw2D();
+            }
+
+            function draw2D() {
+                ctx2d.clearRect(0, 0, canvas2d.width, canvas2d.height);
+                ctx2d.save();
+                ctx2d.translate(origin2d.x, origin2d.y);
+                ctx2d.scale(1.5, 1.5);
+                ctx2d.lineWidth = 4;
+                ctx2d.lineCap = 'round';
+                ctx2d.lineJoin = 'round';
+
+                // Base
+                ctx2d.fillStyle = '#cbd5e1';
+                ctx2d.fillRect(-20, 0, 40, 10);
+                
+                // Radius Guide
+                const maxReach = state.l1 + state.l2;
+                ctx2d.beginPath();
+                ctx2d.arc(0, -20, maxReach, Math.PI, 2 * Math.PI);
+                ctx2d.strokeStyle = 'rgba(13, 148, 136, 0.1)';
+                ctx2d.setLineDash([5, 5]);
+                ctx2d.lineWidth = 2;
+                ctx2d.stroke();
+                ctx2d.setLineDash([]);
+
+                // Pivot Move
+                ctx2d.translate(0, -20);
+
+                // Link 1
+                const rad1 = -state.theta1 * (Math.PI / 180);
+                ctx2d.save();
+                ctx2d.rotate(rad1);
+                ctx2d.beginPath();
+                ctx2d.moveTo(0, 0);
+                ctx2d.lineTo(0, -state.l1);
+                ctx2d.strokeStyle = '#64748b';
+                ctx2d.lineWidth = 12;
+                ctx2d.stroke();
+
+                // Joint 1
+                ctx2d.beginPath();
+                ctx2d.arc(0, 0, 8, 0, 2 * Math.PI);
+                ctx2d.fillStyle = '#ef4444';
+                ctx2d.fill();
+
+                // Link 2
+                ctx2d.translate(0, -state.l1);
+                const rad2 = -state.theta2 * (Math.PI / 180);
+                ctx2d.rotate(rad2);
+                ctx2d.beginPath();
+                ctx2d.moveTo(0, 0);
+                ctx2d.lineTo(0, -state.l2);
+                ctx2d.strokeStyle = '#94a3b8';
+                ctx2d.lineWidth = 8;
+                ctx2d.stroke();
+
+                // Joint 2
+                ctx2d.beginPath();
+                ctx2d.arc(0, 0, 6, 0, 2 * Math.PI);
+                ctx2d.fillStyle = '#ef4444';
+                ctx2d.fill();
+
+                // End Effector
+                ctx2d.translate(0, -state.l2);
+                ctx2d.beginPath();
+                ctx2d.moveTo(0,0);
+                ctx2d.lineTo(-5, -15);
+                ctx2d.lineTo(5, -15);
+                ctx2d.closePath();
+                ctx2d.fillStyle = '#0d9488';
+                ctx2d.fill();
+
+                ctx2d.restore();
+                ctx2d.restore();
+            }
+
+            // --- 3D THREE.JS IMPLEMENTATION ---
+            const threeApp = {
+                initialized: false,
+                scene: null,
+                camera: null,
+                renderer: null,
+                meshes: {}
+            };
+
+            function init3D() {
+                const container = els.containers.c3d;
+                const w = container.clientWidth;
+                const h = container.clientHeight;
+
+                // Scene
+                const scene = new THREE.Scene();
+                scene.background = new THREE.Color(0x0f172a); // Slate-900
+                scene.fog = new THREE.Fog(0x0f172a, 200, 1000);
+
+                // Camera
+                const camera = new THREE.PerspectiveCamera(45, w / h, 1, 1000);
+                camera.position.set(200, 200, 300);
+                camera.lookAt(0, 100, 0);
+
+                // Renderer
+                const renderer = new THREE.WebGLRenderer({ antialias: true });
+                renderer.setSize(w, h);
+                renderer.shadowMap.enabled = true;
+                container.appendChild(renderer.domElement);
+
+                // Lights
+                const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+                scene.add(ambientLight);
+                const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+                dirLight.position.set(100, 200, 100);
+                dirLight.castShadow = true;
+                scene.add(dirLight);
+
+                // Grid
+                const gridHelper = new THREE.GridHelper(400, 40, 0x1e293b, 0x1e293b);
+                scene.add(gridHelper);
+
+                // --- BUILD ROBOT ARM ---
+                
+                // Materials
+                const matBase = new THREE.MeshPhongMaterial({ color: 0x334155 }); // Slate 700
+                const matLink1 = new THREE.MeshPhongMaterial({ color: 0x64748b }); // Slate 500
+                const matLink2 = new THREE.MeshPhongMaterial({ color: 0x94a3b8 }); // Slate 400
+                const matJoint = new THREE.MeshPhongMaterial({ color: 0xe11d48 }); // Red
+                const matTool = new THREE.MeshPhongMaterial({ color: 0x14b8a6 }); // Teal
+
+                // Base Group
+                const baseGroup = new THREE.Group();
+                scene.add(baseGroup);
+
+                const baseGeom = new THREE.CylinderGeometry(20, 20, 10, 32);
+                const baseMesh = new THREE.Mesh(baseGeom, matBase);
+                baseMesh.position.y = 5;
+                baseMesh.castShadow = true;
+                baseGroup.add(baseMesh);
+
+                // Pivot 1 Group (Shoulder) - Rotates Z
+                const pivot1 = new THREE.Group();
+                pivot1.position.y = 10; // Top of base
+                baseGroup.add(pivot1);
+
+                // Joint 1 Sphere
+                const joint1Mesh = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 32), matJoint);
+                pivot1.add(joint1Mesh);
+
+                // Link 1 Mesh (Cylinder growing up Y)
+                // We create a cylinder of height 1, then scale it.
+                // Pivot is at bottom, so we geometry translate up by 0.5
+                const link1Geom = new THREE.CylinderGeometry(6, 6, 1, 32);
+                link1Geom.translate(0, 0.5, 0); // Move origin to bottom
+                const link1Mesh = new THREE.Mesh(link1Geom, matLink1);
+                link1Mesh.castShadow = true;
+                pivot1.add(link1Mesh);
+
+                // Pivot 2 Group (Elbow) - Attached to top of Link 1
+                const pivot2 = new THREE.Group();
+                // pivot2 position needs to be updated dynamicall based on L1
+                pivot1.add(pivot2);
+
+                // Joint 2 Sphere
+                const joint2Mesh = new THREE.Mesh(new THREE.SphereGeometry(8, 32, 32), matJoint);
+                pivot2.add(joint2Mesh);
+
+                // Link 2 Mesh
+                const link2Geom = new THREE.CylinderGeometry(5, 4, 1, 32);
+                link2Geom.translate(0, 0.5, 0);
+                const link2Mesh = new THREE.Mesh(link2Geom, matLink2);
+                link2Mesh.castShadow = true;
+                pivot2.add(link2Mesh);
+
+                // Tool Group
+                const toolGroup = new THREE.Group();
+                pivot2.add(toolGroup);
+
+                // Tool Mesh
+                const toolGeom = new THREE.ConeGeometry(4, 15, 32);
+                toolGeom.translate(0, 7.5, 0); // Tip up
+                const toolMesh = new THREE.Mesh(toolGeom, matTool);
+                toolGroup.add(toolMesh);
+
+                threeApp.scene = scene;
+                threeApp.camera = camera;
+                threeApp.renderer = renderer;
+                threeApp.meshes = { pivot1, link1Mesh, pivot2, link2Mesh, toolGroup };
+                threeApp.initialized = true;
+
+                // Simple Orbit Logic (Mouse Drag)
+                let isDragging = false;
+                let previousMousePosition = { x: 0, y: 0 };
+                let cameraAngle = 0.5; // Radians around Y
+                let cameraHeight = 100;
+                let cameraRadius = 300;
+
+                container.addEventListener('mousedown', (e) => { isDragging = true; });
+                window.addEventListener('mouseup', () => { isDragging = false; });
+                container.addEventListener('mousemove', (e) => {
+                    if (isDragging) {
+                        const deltaMove = {
+                            x: e.offsetX - previousMousePosition.x,
+                            y: e.offsetY - previousMousePosition.y
+                        };
+                        cameraAngle -= deltaMove.x * 0.01;
+                        cameraHeight += deltaMove.y * 1;
+                        updateCameraPos();
+                    }
+                    previousMousePosition = { x: e.offsetX, y: e.offsetY };
+                });
+
+                // Wheel Zoom
+                container.addEventListener('wheel', (e) => {
+                    e.preventDefault();
+                    cameraRadius += e.deltaY * 0.5;
+                    cameraRadius = Math.max(100, Math.min(600, cameraRadius));
+                    updateCameraPos();
+                });
+
+                function updateCameraPos() {
+                    camera.position.x = cameraRadius * Math.sin(cameraAngle);
+                    camera.position.z = cameraRadius * Math.cos(cameraAngle);
+                    camera.position.y = Math.max(10, Math.min(400, cameraHeight));
+                    camera.lookAt(0, 80, 0);
+                }
+                updateCameraPos(); // Initial
+
+                animate3D();
+            }
+
+            function update3DGeometry() {
+                if (!threeApp.initialized) return;
+
+                const { pivot1, link1Mesh, pivot2, link2Mesh, toolGroup } = threeApp.meshes;
+
+                // Update Lengths (Scale Y)
+                // L1 input is mm. We use 1 unit = 1mm approx
+                const l1 = state.l1;
+                const l2 = state.l2;
+
+                link1Mesh.scale.y = l1;
+                link2Mesh.scale.y = l2;
+
+                // Update Joint Positions based on length
+                pivot2.position.y = l1;
+                toolGroup.position.y = l2;
+
+                // Update Angles
+                // In 3D:
+                // Joint 1 rotates around Z (or X depending on view). 
+                // Let's use Z axis rotation for planar movement in 3D space.
+                // Note: Range input is deg, convert to rad.
+                // Offset: In 2D we used some offsets, here 0 is vertical up.
+                pivot1.rotation.z = -state.theta1 * (Math.PI / 180);
+                pivot2.rotation.z = -state.theta2 * (Math.PI / 180);
+            }
+
+            function animate3D() {
+                if (!threeApp.initialized || state.viewMode !== '3d') return;
+                requestAnimationFrame(animate3D);
+                threeApp.renderer.render(threeApp.scene, threeApp.camera);
+            }
+
+            function onWindowResize3D() {
+                if (!threeApp.initialized) return;
+                const container = els.containers.c3d;
+                threeApp.camera.aspect = container.clientWidth / container.clientHeight;
+                threeApp.camera.updateProjectionMatrix();
+                threeApp.renderer.setSize(container.clientWidth, container.clientHeight);
+            }
+
+            window.addEventListener('resize', () => {
+                resizeCanvas2D();
+                onWindowResize3D();
+            });
+
+            // --- INIT CHART.JS (Same as before) ---
+            const commonOptions = {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'bottom', labels: { font: { family: "'Noto Sans TC', sans-serif" } } }
+                }
+            };
+
+            new Chart(document.getElementById('tremorChart').getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: ['人手', '腹腔鏡', '達文西 (本設計)'],
+                    datasets: [{
+                        label: '震顫幅度 (mm)',
+                        data: [2.5, 1.8, 0.2],
+                        backgroundColor: ['#94a3b8', '#94a3b8', '#0d9488']
+                    }]
+                },
+                options: commonOptions
+            });
+
+            new Chart(document.getElementById('recoveryChart').getContext('2d'), {
+                type: 'line',
+                data: {
+                    labels: ['2019', '2020', '2021', '2022', '2023'],
+                    datasets: [{
+                        label: '傳統手術',
+                        data: [5.1, 5.0, 5.2, 5.1, 5.0],
+                        borderColor: '#94a3b8',
+                        borderDash: [5,5]
+                    }, {
+                        label: '機器人手術',
+                        data: [2.5, 2.1, 1.8, 1.6, 1.5],
+                        borderColor: '#0d9488',
+                        backgroundColor: 'rgba(13, 148, 136, 0.1)',
+                        fill: true
+                    }]
+                },
+                options: commonOptions
+            });
+
+            // Initial Draw
+            resizeCanvas2D();
+        });
+    </script>
+</body>
+</html>
